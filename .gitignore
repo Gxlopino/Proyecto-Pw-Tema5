@@ -1,8 +1,12 @@
-node_modules/
+# .gitignore
 .env
-.DS_Store
-*.log
-.vercel
-.env*
-dist
+.env.*
 !.env.example
+node_modules/
+public/dist/
+.vercel/
+sessions/
+*.log
+coverage/
+.playwright/
+db/dump*
