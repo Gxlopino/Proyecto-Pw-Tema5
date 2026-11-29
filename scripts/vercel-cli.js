@@ -3,6 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 export function vercelEntry() {
+  // Las versiones nativas recientes se ejecutan con npm exec, sin shell.
+  if (process.env.npm_execpath && fs.existsSync(process.env.npm_execpath)) {
+    return path.resolve("scripts/vercel-native.cjs");
+  }
   const cache = path.join(
     process.env.LOCALAPPDATA || path.join(os.homedir(), "AppData", "Local"),
     "npm-cache",

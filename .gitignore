@@ -10,3 +10,6 @@ sessions/
 coverage/
 .playwright/
 db/dump*
+.vercel
+.env*
+!.env.example

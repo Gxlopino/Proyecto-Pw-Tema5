@@ -60,7 +60,7 @@
       <div class="surface-soft small p-2">Tras cinco intentos fallidos la cuenta se bloquea por 15 minutos.</div>
     </div>
     <div class="card p-3">
-      <div class="label-caps mb-2">Cuentas de prueba · contraseña Ulima2026</div>
+      <div class="label-caps mb-2">Cuentas de prueba · contraseña SoloPruebas2026!</div>
       <% cuentasPrueba.forEach((c) => { %>
         <button type="button" class="btn btn-sm btn-outline-primary w-100 text-start mb-2 cuenta-prueba" data-email="<%= c.email %>">
           <strong><%= c.rol %></strong> · <span class="font-mono small"><%= c.email %></span>
@@ -83,7 +83,7 @@
   document.querySelectorAll('.cuenta-prueba').forEach(function (btn) {
     btn.addEventListener('click', function () {
       document.getElementById('email').value = btn.dataset.email;
-      document.getElementById('password').value = 'Ulima2026';
+      document.getElementById('password').value = 'SoloPruebas2026!';
     });
   });
 
