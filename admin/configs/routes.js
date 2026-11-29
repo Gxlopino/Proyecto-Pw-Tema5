@@ -3,7 +3,6 @@ import { Router } from 'express';
 import * as usuarios from '../controllers/usuario_controllers.js';
 import * as tecnicos from '../controllers/tecnico_controllers.js';
 import * as supervisores from '../controllers/supervisor_controllers.js';
-import * as nationApis from '../apis/nations_apis.js';
 import { soloLogueado, soloUsuario, soloTecnico, soloSupervisor } from '../../configs/middlewares.js';
 
 const router = Router();
@@ -36,11 +35,5 @@ router.get('/supervisor/tickets/:codigo', soloLogueado, soloSupervisor, supervis
 router.get('/supervisor/tickets/:codigo/historial', soloLogueado, soloSupervisor, supervisores.home);
 router.get('/supervisor/mi-cuenta', soloLogueado, soloSupervisor, supervisores.home);
 
-// api nations (ejemplo del profesor para la Entrega 2)
-router.get('/api/v1/nations', nationApis.listNations);
-router.get('/api/v1/nations/:id', nationApis.getNationById);
-router.post('/api/v1/nations', nationApis.createNation);
-router.put('/api/v1/nations/:id', nationApis.updateNation);
-router.delete('/api/v1/nations/:id', nationApis.deleteNation);
 
 export default router;

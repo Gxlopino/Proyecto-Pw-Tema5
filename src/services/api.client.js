@@ -1,70 +1,9 @@
 // src/services/api.client.js
-// Punto único de acceso a datos del front.
-// Entrega 1: la cuenta y la sesión (auth.service) van al servidor; tickets, catálogo, cola y atención trabajan
-// contra db/seed/seed.json (copiado en memoria y guardado en localStorage).
-// Entrega 2: con VITE_USE_MOCK=false todos los services usan apiGet/apiPost/apiPut/apiDelete contra Express.
-import axios from 'axios';
-import seed from '@seed/seed.json';
-
-export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
-
-const STORAGE_KEY = 'mesa_ayuda_db_v1';
-
-// Campos de fecha que se desplazan para que los datos semilla siempre se vean "recientes"
-const DATE_FIELDS = ['creadoEn', 'venceEn', 'resueltoEn', 'cerradoEn', 'fechaRetorno', 'ultimoAcceso'];
-
-function shiftSeedDates(data) {
-  const offset = Date.now() - new Date(data.fechaReferencia).getTime();
-  const shift = (value) => (value ? new Date(new Date(value).getTime() + offset).toISOString() : value);
-  ['tickets', 'bitacora', 'historialEstados', 'asignaciones', 'cambiosPrioridad', 'invitaciones'].forEach((table) => {
-    data[table].forEach((row) => DATE_FIELDS.forEach((f) => { if (row[f]) row[f] = shift(row[f]); }));
-  });
-  data.usuarios.forEach((u) => { u.ultimoAcceso = shift(u.ultimoAcceso); });
-  return data;
-}
-
-let db = null;
-
-function load() {
-  if (db) return db;
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) db = JSON.parse(saved);
-  } catch { db = null; }
-  if (!db) db = shiftSeedDates(structuredClone(seed));
-  return db;
-}
-
-function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch { /* sin almacenamiento: queda en memoria */ }
-}
-
-/** Devuelve una copia de la tabla para que las páginas no muten el estado directamente */
-export function getTable(name) {
-  return structuredClone(load()[name]);
-}
-
-/** Reemplaza la tabla completa y la guarda */
-export function saveTable(name, rows) {
-  load()[name] = rows;
-  persist();
-  // Avisa a la cabecera y al menú para que actualicen sus contadores
-  window.dispatchEvent(new CustomEvent(DATA_EVENT, { detail: name }));
-}
-
-export const DATA_EVENT = 'mesa-ayuda:datos';
-
-export function nextId(name) {
-  const rows = load()[name];
-  return rows.reduce((max, r) => Math.max(max, Number(r.id) || 0), 0) + 1;
-}
-
-/** Simula la latencia de red para que la UI muestre sus estados de carga */
-export function delay(value, ms = 250) {
-  return new Promise((resolve) => setTimeout(() => resolve(value), ms));
-}
-
-/** Error de negocio con código HTTP equivalente (400, 401, 403, 404, 409) */
+import axios from "axios";
+export const DATA_EVENT = "mesa-ayuda:datos";
+const http = axios.create({ withCredentials: true });
+let db = {},
+  pending = null;
 export class ApiError extends Error {
   constructor(message, status = 400, field = null) {
     super(message);
@@ -72,41 +11,56 @@ export class ApiError extends Error {
     this.field = field;
   }
 }
-
-/** Restaura los datos de prueba originales */
-export function resetMockData() {
-  db = shiftSeedDates(structuredClone(seed));
-  persist();
-}
-
-// ---------- Llamadas al servidor (cuenta y sesión desde la Entrega 1; todo lo demás en la Entrega 2) ----------
-const http = axios.create({ withCredentials: true });
-
-/** Convierte la respuesta de error { success, message, data, error } en ApiError (error trae los mensajes por campo) */
-async function pedir(peticion) {
+async function request(p) {
   try {
-    const { data } = await peticion;
+    const { data } = await p;
     return data.data;
   } catch (ex) {
-    const body = ex.response?.data || {};
-    const err = new ApiError(body.message || 'No se pudo conectar con el servidor.', ex.response?.status || 500);
-    if (body.error && typeof body.error === 'object') err.errores = body.error;
+    const b = ex.response?.data || {};
+    const err = new ApiError(
+      b.message || "No se pudo conectar con el servidor.",
+      ex.response?.status || 500,
+    );
+    if (b.error && typeof b.error === "object") err.errores = b.error;
     throw err;
   }
 }
-
-export function apiGet(url, params) {
-  return pedir(http.get(url, { params }));
+export async function refreshSnapshot() {
+  if (!pending)
+    pending = request(http.get("/api/bootstrap"))
+      .then((data) => {
+        db = data;
+        window.dispatchEvent(new CustomEvent(DATA_EVENT));
+        return data;
+      })
+      .finally(() => {
+        pending = null;
+      });
+  return pending;
 }
-
-export function apiPost(url, body) {
-  return pedir(http.post(url, body));
+export function getTable(name) {
+  return structuredClone(db[name] || []);
 }
-
-export function apiPut(url, body) {
-  return pedir(http.put(url, body));
+export async function apiGet(url, params) {
+  const result = await request(http.get(url, { params }));
+  if (url !== "/api/bootstrap") await refreshSnapshot();
+  return result;
 }
+async function mutation(method, url, body) {
+  const result = await request(http[method](url, body));
+  await refreshSnapshot();
+  return result;
+}
+export const apiPost = (url, body) => mutation("post", url, body);
+export const apiPut = (url, body) => mutation("put", url, body);
+export const apiDelete = (url) => mutation("delete", url);
 
-export function apiDelete(url) {
-  return pedir(http.delete(url));
+// Cargar la instantánea antes de ejecutar las entradas originales del frontend.
+if (typeof window !== "undefined") {
+  try { await refreshSnapshot(); }
+  catch (error) {
+    const root = document.getElementById("root");
+    if (root) { root.textContent = error.message; root.setAttribute("role", "alert"); }
+    throw error;
+  }
 }
