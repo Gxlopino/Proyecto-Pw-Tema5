@@ -1,7 +1,4 @@
 # Mesa de ayuda del campus Tema 5
-
-Frontend original: Gxlopino/Proyecto-Pw-Tema5. Copia con backend: Gxlopino/Proyecto-Pw-Tema-5-Gxlopino.
-
 ## Estructura del backend como en el proyecto de clases
 
 - admin/models: un archivo Sequelize por entidad; index.js reúne modelos y relaciones.
